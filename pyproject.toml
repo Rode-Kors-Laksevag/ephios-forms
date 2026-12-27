@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ephios-forms"
+version = "0.1.0"
+description = "Formbricks-backed form builder, responses, PDF export, and approval workflows for ephios"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [
+    { name = "Laksevåg Røde Kors" },
+]
+dependencies = [
+    "ephios>=0.27",
+    "requests>=2.31.0",
+    "reportlab>=3.6.11",
+]
+
+[project.entry-points."ephios.plugins"]
+ephios_forms = "ephios_forms.apps.PluginApp"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ephios_forms"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "ephios.settings"
+testpaths = ["tests"]

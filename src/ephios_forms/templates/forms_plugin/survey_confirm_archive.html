@@ -1,0 +1,15 @@
+{% extends "forms_plugin/confirm_delete.html" %}
+{% load i18n %}
+{% load bootstrap %}
+
+{% block title %}{% blocktranslate trimmed with action=view.action|capfirst %}{{ action }} form{% endblocktranslate %}{% endblock %}
+{% block heading %}{% blocktranslate trimmed with action=view.action|capfirst %}{{ action }} form{% endblocktranslate %}{% endblock %}
+{% block question %}{% blocktranslate trimmed with action=view.action %}Are you sure you want to {{ action }} the form {{ title }}?{% endblocktranslate %}{% endblock %}
+{% block warning %}
+    {% if view.set_archived %}
+        {% translate "This form and all its responses will be permanently deleted after 30 days." as warning %}
+        {% render_alert warning "warning" False %}
+    {% endif %}
+{% endblock %}
+{% block back %}{% url "forms:builder" %}{% endblock %}
+{% block submit %}<button type="submit" class="btn {% if view.set_archived %}btn-danger{% else %}btn-primary{% endif %}">{{ view.action|capfirst }}</button>{% endblock %}

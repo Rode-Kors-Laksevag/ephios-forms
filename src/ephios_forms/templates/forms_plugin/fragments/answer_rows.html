@@ -1,0 +1,79 @@
+{% load i18n %}
+
+<ul class="{{ list_class|default:"list-group mb-3" }}">
+    {% for event in event_list %}
+        <li class="list-group-item p-0 d-flex flex-row">
+            <div class="m-0 py-2 d-flex flex-column flex-lg-row-reverse justify-content-around flex-grow-0">
+                <div class="ps-lg-2 d-flex flex-column justify-content-center event-list-status-icon">
+                    {% if event.approval %}
+                        <i class="fa ps-2 {% if event.approval.state == "executed" %}fa-check text-success{% elif event.approval.state == "denied" %}fa-times text-danger{% elif event.approval.state == "failed" %}fa-exclamation-triangle text-danger{% else %}fa-hourglass-half text-warning{% endif %}"
+                           role="img" aria-label="{{ event.approval.label }}" title="{{ event.approval.label }}"></i>
+                    {% elif event.approval_required %}
+                        <i class="fa ps-2 fa-exclamation-triangle text-danger" role="img"
+                           aria-label="{% translate "Approval missing" %}" title="{% translate "Approval missing" %}"></i>
+                    {% else %}
+                        <i class="fa ps-2 fa-paper-plane text-secondary" role="img"
+                           aria-label="{% translate "Submitted" %}" title="{% translate "Submitted" %}"></i>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="w-100 py-2 event-list-item">
+                <div class="grid-wrapper m-0 py-0 ps-2 pe-3">
+                    <a class="grid-title event-list-item-link" href="{{ event.get_absolute_url }}">
+                        <h5 class="mb-0 text-break">
+                            {% firstof event.summary.title form.title _("Deleted form") %}
+                        </h5>
+                        <span class="w-100 text-body-secondary text-break">
+                            {% if event.anonymous %}{% translate "Anonymous" %}{% else %}{{ event.user }}{% endif %}
+                        </span>
+                    </a>
+                    <a class="grid-badge event-list-item-link" href="{{ event.get_absolute_url }}">
+                        {% if form %}
+                            <span class="badge badge-eventtype {% if form.settings.quiz %}text-bg-primary{% else %}text-bg-info{% endif %}">{% if form.settings.label %}{{ form.settings.label }}{% elif form.settings.quiz %}{% translate "Quiz" %}{% else %}{% translate "Form" %}{% endif %}</span>
+                        {% endif %}
+                    </a>
+                    <a class="grid-signup d-flex flex-row justify-content-end event-list-item-link w-100"
+                       href="{{ event.get_absolute_url }}">
+                        <div class="d-flex flex-column align-items-end justify-content-center">
+                            <div>
+                                <span class="tabular-numbers">
+                                    {% if event.score and form.settings.showPoints is not False %}
+                                        <span title="{% blocktranslate trimmed with earned=event.score.earned max=event.score.max %}{{ earned }}/{{ max }} points{% endblocktranslate %}">
+                                            <i class="fas fa-clipboard-check" aria-hidden="true"></i>
+                                            {{ event.score.earned }}/{{ event.score.max }}
+                                        </span>
+                                    {% elif event.summary.hours %}
+                                        <i class="fas fa-clock" aria-hidden="true"></i>
+                                        {{ event.summary.hours|floatformat:2 }}
+                                    {% else %}
+                                        &nbsp;
+                                    {% endif %}
+                                </span>
+                            </div>
+                            <div>
+                                <span class="badge bg-light text-dark">
+                                    {% blocktranslate trimmed count n=attachments %}{{ n }} attachment{% plural %}{{ n }} attachments{% endblocktranslate %}
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                    <a class="grid-time event-list-item-link" href="{{ event.get_absolute_url }}">
+                        <div>
+                            <span class="text-nowrap">{{ sent|date:"D" }}, {{ sent|date:"SHORT_DATE_FORMAT" }}</span><span class="d-lg-none">,</span>
+                            <span class="d-none d-lg-inline"><br></span>
+                            {{ sent|date:"TIME_FORMAT" }}
+                        </div>
+                    </a>
+                    <div class="grid-action d-none d-lg-flex flex-column justify-content-center">
+                    </div>
+                </div>
+            </div>
+        </li>
+    {% empty %}
+        <div class="mb-3">
+            <h5 class="mt-5 text-center">
+                {% translate "No results" %}
+            </h5>
+        </div>
+    {% endfor %}
+</ul>

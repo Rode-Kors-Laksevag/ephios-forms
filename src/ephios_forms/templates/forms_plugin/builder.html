@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{% translate "Forms" %}{% endblock %}
+
+{% block css %}
+    <link rel="stylesheet" href="{% static "forms_plugin/builder.css" %}">
+{% endblock %}
+
+{% block javascript %}
+    <script type="text/javascript" src="{% static "sortablejs/Sortable.min.js" %}"></script>
+{% endblock %}
+
+{% block html_head %}
+    <script type="text/javascript" src="{% static "forms_plugin/builder.js" %}" defer></script>
+{% endblock %}
+
+{% block content %}
+    {% csrf_token %}
+    {{ builder_data|json_script:"builder-data" }}
+    <div id="app" data-surveys="{% url "forms:builder_surveys" %}" data-responses="{% url "forms:builder_responses" %}" data-files="{% url "forms:builder_files" %}"></div>
+    <nav class="bottom-bar d-sm-none" id="bottom-bar" aria-label="{% translate "Add to form" %}" hidden>
+        <button type="button" class="btn" data-add="question" data-icon="plus-circle" aria-label="{% translate "Add question" %}">{% translate "Question" %}</button>
+        <button type="button" class="btn" data-add="info" data-icon="heading" aria-label="{% translate "Add title and description" %}">{% translate "Title" %}</button>
+        <button type="button" class="btn" data-add="section" data-icon="grip-lines" aria-label="{% translate "Add section" %}">{% translate "Section" context "form section" %}</button>
+    </nav>
+{% endblock %}

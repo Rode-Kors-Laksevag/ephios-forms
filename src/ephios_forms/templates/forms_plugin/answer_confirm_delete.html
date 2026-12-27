@@ -1,0 +1,17 @@
+{% extends "forms_plugin/confirm_delete.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Delete responses" %}{% endblock %}
+{% block heading %}{% translate "Delete responses" %}{% endblock %}
+{% block question %}
+    {% blocktranslate trimmed count n=ids|length %}
+        Are you sure you want to delete {{ n }} response from "{{ title }}"?
+    {% plural %}
+        Are you sure you want to delete {{ n }} responses from "{{ title }}"?
+    {% endblocktranslate %}
+    <input type="hidden" name="confirm" value="true">
+    {% for id in ids %}
+        <input type="hidden" name="bulk_action" value="{{ id }}">
+    {% endfor %}
+{% endblock %}
+{% block back %}{% url "forms:builder" %}{{ back }}{% endblock %}

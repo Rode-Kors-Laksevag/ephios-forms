@@ -1,0 +1,56 @@
+# ephios-forms
+
+A standalone [ephios](https://ephios.de/) plugin providing a Formbricks-backed form builder, member response management, private file attachments, PDF/CSV export, edit history logging, and ephios approval workflows (including working-hours grants).
+
+## Features
+
+- **In-app Form Builder**: Create and edit multi-section forms with conditional routing, validation rules, quizzes with answer keys and scoring, linear scales, ratings, grids, dates, working-hours spans, and file uploads.
+- **Role-Based Permissions**: Adds two ephios group permissions — **Submit forms** (`forms_plugin.submit_forms`) and **Manage forms** (`forms_plugin.manage_forms`) — while reusing ephios' built-in working-hours group authority (`core.decide_workinghours_for_group`) for hour approvals.
+- **Privacy & Ownership**: Supports anonymous member submissions with HMAC-signed survey-scoped ownership tokens for private response listing, editing, and single-response limits, as well as optional public Formbricks links for non-quiz forms.
+- **Approval Workflows & Notifications**: Integrates with ephios `Consequence` approvals and `Notification` delivery; auto-approves working hours when the submitter is authorized to decide their own hours.
+- **PDF Export & Edit History**: Exports individual or full-form responses to PDF and records structured form changes, archiving, restoring, and deletions in ephios' built-in edit history (`modellogging`).
+
+## Compatibility
+
+- Tested against pure stock `ephios>=0.27` (`ephios==0.27.1`) with no core modifications required.
+- Python `>=3.11`
+- Self-hosted Formbricks instance supporting v3 survey `singleUse` updates, question deletion without changing surviving IDs, and batch response deletion IDs.
+
+## Installation
+
+Install the package into your ephios Python environment:
+
+```bash
+pip install ephios-forms
+```
+
+Run database migrations:
+
+```bash
+python -m ephios migrate
+```
+
+Then enable **Forms** in ephios under **Settings → Plugins** (or via `general__enabled_plugins`), and grant **Submit forms** / **Manage forms** to the appropriate groups.
+
+## Configuration
+
+No changes to `ephios.settings` are required. Configure the plugin via environment variables (or optionally as matching Django settings):
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `FORMBRICKS_URL` | `http://formbricks:3000` | Base URL for the internal Formbricks management/client API. |
+| `FORMBRICKS_API_KEY` | `""` | Formbricks API key with manage access to the configured workspace. When empty, forms links are hidden from navigation menus. |
+| `FORMBRICKS_WORKSPACE_ID` | `""` | Formbricks workspace ID scoping all surveys, responses, and private storage paths. |
+| `FORMBRICKS_PUBLIC_URL` | `""` | Optional public base URL matching Formbricks' `PUBLIC_URL` (used for public non-quiz form links and client API `Host` routing). Leave empty to disable public links. |
+
+## Development & Testing
+
+```bash
+pytest
+```
+
+The test suite mocks Formbricks HTTP calls and runs against pure stock `ephios.settings` with an isolated SQLite database.
+
+## License
+
+MIT License — see [LICENSE](LICENSE).

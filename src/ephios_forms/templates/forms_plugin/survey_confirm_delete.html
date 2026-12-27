@@ -1,0 +1,13 @@
+{% extends "forms_plugin/confirm_delete.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Delete form" %}{% endblock %}
+{% block heading %}{% translate "Delete form" %}{% endblock %}
+{% block question %}
+    {% if in_use %}
+        {% translate "This form cannot be deleted as it has at least one response. You can still archive it." %}
+    {% else %}
+        {% blocktranslate trimmed %}Are you sure you want to delete {{ title }}?{% endblocktranslate %}
+    {% endif %}
+{% endblock %}
+{% block back %}{% url "forms:builder" %}#form-{{ view.kwargs.survey_id }}{% endblock %}
