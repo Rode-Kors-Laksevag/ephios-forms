@@ -1,17 +1,26 @@
-{% extends "forms_plugin/confirm_delete.html" %}
+{% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% translate "Delete responses" %}{% endblock %}
-{% block heading %}{% translate "Delete responses" %}{% endblock %}
-{% block question %}
-    {% blocktranslate trimmed count n=ids|length %}
-        Are you sure you want to delete {{ n }} response from "{{ title }}"?
-    {% plural %}
-        Are you sure you want to delete {{ n }} responses from "{{ title }}"?
-    {% endblocktranslate %}
-    <input type="hidden" name="confirm" value="true">
-    {% for id in ids %}
-        <input type="hidden" name="bulk_action" value="{{ id }}">
-    {% endfor %}
+{% block title %}
+    {% translate "Delete responses" %}
 {% endblock %}
-{% block back %}{% url "forms:builder" %}{{ back }}{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <h1>{% translate "Delete responses" %}</h1>
+    </div>
+
+    <form method="post">{% csrf_token %}
+        <p>{% blocktranslate trimmed count n=ids|length %}
+            Are you sure you want to delete {{ n }} response from "{{ title }}"?
+        {% plural %}
+            Are you sure you want to delete {{ n }} responses from "{{ title }}"?
+        {% endblocktranslate %}</p>
+        <input type="hidden" name="confirm" value="true">
+        {% for id in ids %}
+            <input type="hidden" name="bulk_action" value="{{ id }}">
+        {% endfor %}
+        <a role="button" class="btn btn-secondary" href="{% url "forms:builder" %}{{ back }}">{% translate "Back" %}</a>
+        <button type="submit" class="btn btn-danger">{% translate "Delete" %}</button>
+    </form>
+{% endblock %}

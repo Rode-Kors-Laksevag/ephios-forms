@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from django.contrib.messages import get_messages
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from dynamic_preferences.registries import global_preferences_registry
 from guardian.shortcuts import assign_perm
 
 from ephios.core.models import Consequence, UserProfile
@@ -11,11 +12,10 @@ from ephios.core.models import Consequence, UserProfile
 from ephios_forms.services import AnswerApprovalHandler
 
 
-@override_settings(
-    SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=["testserver"], FORMBRICKS_WORKSPACE_ID="workspace"
-)
+@override_settings(SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=["testserver"])
 class BuilderConfirmPageTests(TestCase):
     def setUp(self):
+        global_preferences_registry.manager()["forms__formbricks_workspace_id"] = "workspace"
         editor = UserProfile.objects.create(email="editor@example.test", display_name="Editor")
         self.editor = editor
         assign_perm("forms_plugin.manage_forms", editor)

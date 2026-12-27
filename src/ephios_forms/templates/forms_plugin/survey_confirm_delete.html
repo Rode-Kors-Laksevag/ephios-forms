@@ -1,13 +1,26 @@
-{% extends "forms_plugin/confirm_delete.html" %}
+{% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% translate "Delete form" %}{% endblock %}
-{% block heading %}{% translate "Delete form" %}{% endblock %}
-{% block question %}
-    {% if in_use %}
-        {% translate "This form cannot be deleted as it has at least one response. You can still archive it." %}
-    {% else %}
-        {% blocktranslate trimmed %}Are you sure you want to delete {{ title }}?{% endblocktranslate %}
-    {% endif %}
+{% block title %}
+    {% translate "Delete form" %}
 {% endblock %}
-{% block back %}{% url "forms:builder" %}#form-{{ view.kwargs.survey_id }}{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+        <h1>{% translate "Delete form" %}</h1>
+    </div>
+
+    <form method="post">{% csrf_token %}
+        <p>
+            {% if in_use %}
+                {% translate "This form cannot be deleted as it has at least one response. You can still archive it." %}
+            {% else %}
+                {% blocktranslate trimmed %}Are you sure you want to delete {{ title }}?{% endblocktranslate %}
+            {% endif %}
+        </p>
+        <a role="button" class="btn btn-secondary" href="{% url "forms:builder" %}#form-{{ view.kwargs.survey_id }}">{% translate "Back" %}</a>
+        {% if not in_use %}
+            <button type="submit" class="btn btn-danger">{% translate "Delete" %}</button>
+        {% endif %}
+    </form>
+{% endblock %}

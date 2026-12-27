@@ -9,10 +9,16 @@ from ephios_forms.builder import (
     SurveyView,
 )
 from ephios_forms.pdf import ResponsePDFView
-from ephios_forms.views import AnswerDeleteView, SurveyArchiveView, SurveyDeleteView
+from ephios_forms.views import (
+    AnswerDeleteView,
+    FormsSettingsView,
+    SurveyArchiveView,
+    SurveyDeleteView,
+)
 
 app_name = "forms"
 urlpatterns = [
+    path("forms/settings/", FormsSettingsView.as_view(), name="settings"),
     path("forms/builder/", FormBuilderView.as_view(), name="builder"),
     path("forms/builder/surveys/", SurveysView.as_view(), name="builder_surveys"),
     path("forms/builder/surveys/<slug:survey_id>/", SurveyView.as_view(), name="builder_survey"),

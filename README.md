@@ -30,18 +30,18 @@ Run database migrations:
 python -m ephios migrate
 ```
 
-Then enable **Forms** in ephios under **Settings → Plugins** (or via `general__enabled_plugins`), and grant **Submit forms** / **Manage forms** to the appropriate groups.
+Then enable **Forms** in ephios under **Settings → General** (`general__enabled_plugins`), configure Formbricks under **Settings → Forms**, and grant **Submit forms** / **Manage forms** to the appropriate groups.
 
 ## Configuration
 
-No changes to `ephios.settings` are required. Configure the plugin via environment variables (or optionally as matching Django settings):
+No changes to `ephios.settings` or custom environment variables are required. Configure Formbricks in the stock ephios Settings UI under **Settings → Forms** (available to staff users), stored via `django-dynamic-preferences` in the `forms` section:
 
-| Variable | Default | Description |
+| Preference | Default | Description |
 | --- | --- | --- |
-| `FORMBRICKS_URL` | `http://formbricks:3000` | Base URL for the internal Formbricks management/client API. |
-| `FORMBRICKS_API_KEY` | `""` | Formbricks API key with manage access to the configured workspace. When empty, forms links are hidden from navigation menus. |
-| `FORMBRICKS_WORKSPACE_ID` | `""` | Formbricks workspace ID scoping all surveys, responses, and private storage paths. |
-| `FORMBRICKS_PUBLIC_URL` | `""` | Optional public base URL matching Formbricks' `PUBLIC_URL` (used for public non-quiz form links and client API `Host` routing). Leave empty to disable public links. |
+| `forms__formbricks_url` | `http://formbricks:3000` | Base URL for the internal Formbricks management/client API. |
+| `forms__formbricks_api_key` | `""` | Formbricks API key with manage access to the configured workspace. When empty, forms links are hidden from navigation menus. |
+| `forms__formbricks_workspace_id` | `""` | Formbricks workspace ID scoping all surveys, responses, and private storage paths. |
+| `forms__formbricks_public_url` | `""` | Optional public base URL matching Formbricks' `PUBLIC_URL` (used for public non-quiz form links and client API `Host` routing). Leave empty to disable public links. |
 
 ## Development & Testing
 

@@ -24,6 +24,7 @@ from django.utils.timezone import localdate, now
 from django.utils.translation import gettext as _
 from django.views import View
 from django.views.generic import TemplateView
+from dynamic_preferences.registries import global_preferences_registry
 
 from ephios.core.consequences import ConsequenceError
 from ephios.core.models import Consequence, UserProfile
@@ -338,7 +339,7 @@ def open_form(survey_id, *, include_closed=False):
     if survey.status_code not in (403, 404):
         survey.raise_for_status()
     data = survey.json()["data"] if survey.ok else {}
-    workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+    workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
     if (
         not workspace_id
         or data.get("workspaceId") != workspace_id
@@ -354,7 +355,7 @@ def list_answers(params=None):
     """Every sent-in answer Formbricks lists for these filters, read page by page; one only started is left out."""
     params = {
         **(params or {}),
-        "workspaceId": formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID"),
+        "workspaceId": global_preferences_registry.manager()["forms__formbricks_workspace_id"],
         "limit": LIST_LIMIT,
     }
     answers = []
@@ -370,7 +371,7 @@ def list_answers(params=None):
 
 def delete_answers(ids):
     """Deletes answers 100 at a time, as Formbricks takes them; returns Formbricks' refusal, if any."""
-    workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+    workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
     for start in range(0, len(ids), 100):
         deleted = formbricks.api(
             "POST",
@@ -409,7 +410,7 @@ def access(survey):
     public = (
         form.get("settings", {}).get("public")
         and not form["settings"].get("quiz")
-        and formbricks.get_formbricks_setting("FORMBRICKS_PUBLIC_URL")
+        and global_preferences_registry.manager()["forms__formbricks_public_url"]
     )
     return {"singleUse": {"enabled": not public, "isEncrypted": True}}
 
@@ -554,7 +555,7 @@ class FormBuilderView(CustomPermissionRequiredMixin, TemplateView):
         return super().get_context_data(
             builder_data={
                 "canEdit": can_manage(self.request.user),
-                "publicUrl": formbricks.get_formbricks_setting("FORMBRICKS_PUBLIC_URL"),
+                "publicUrl": global_preferences_registry.manager()["forms__formbricks_public_url"],
                 "logUrl": self.request.user.has_perm("modellogging.view_logentry")
                 and reverse("core:log"),
             },
@@ -590,7 +591,10 @@ def survey_body(request):
     body = {key: request.json[key] for key in SURVEY_FIELDS if key in request.json}
     if "metadata" in body:
         body.update(access(body))
-    return {**body, "workspaceId": formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")}
+    return {
+        **body,
+        "workspaceId": global_preferences_registry.manager()["forms__formbricks_workspace_id"],
+    }
 
 
 @transaction.atomic
@@ -637,7 +641,7 @@ class ResponsesView(FormbricksView):
         listing = formbricks.api("GET", "/api/v1/management/surveys")
         if not listing.ok:
             return relay(listing)
-        workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+        workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
         surveys = [
             {key: survey.get(key) for key in FIELDS}
             for survey in listing.json()["data"]
@@ -670,7 +674,7 @@ class ResponsesView(FormbricksView):
         person_ids = {int(row["person"]) for row in data if row["person"]}
         emails = (
             {
-                user.pk: getattr(user, "contact_email", None) or user.email
+                user.pk: user.email
                 for user in UserProfile.all_objects.filter(pk__in=person_ids)
             }
             if person_ids
@@ -796,7 +800,7 @@ class FileView(FormbricksView):
             )
         if open_form(survey_id) is None:
             return HttpResponseForbidden()
-        workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+        workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
         signed = formbricks.client(
             "POST",
             f"/api/v1/client/{workspace_id}/storage",
@@ -846,7 +850,7 @@ class FileView(FormbricksView):
         mine = owns_answer(request.user, answer) and path in (record_of(answer) or {}).get(
             "files", {}
         ).get(element, [])
-        workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+        workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
         private = f"/storage/{workspace_id}/private/"
         if not (
             workspace_id

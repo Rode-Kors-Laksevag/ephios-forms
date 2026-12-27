@@ -1,7 +1,8 @@
 from unittest.mock import Mock, patch
 
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
+from dynamic_preferences.registries import global_preferences_registry
 from guardian.shortcuts import assign_perm
 
 from ephios.core.models import UserProfile
@@ -46,9 +47,9 @@ def form(*sections, **more):
     }
 
 
-@override_settings(FORMBRICKS_WORKSPACE_ID="workspace")
 class FormHistoryTests(TestCase):
     def setUp(self):
+        global_preferences_registry.manager()["forms__formbricks_workspace_id"] = "workspace"
         self.manager = UserProfile.objects.create(email="m@example.test", display_name="Manager")
         for permission in ("forms_plugin.manage_forms", "modellogging.view_logentry"):
             assign_perm(permission, self.manager)

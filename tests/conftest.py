@@ -1,4 +1,5 @@
 import pytest
+from django.core.cache import cache
 from django.utils import translation
 from dynamic_preferences.registries import global_preferences_registry
 
@@ -19,6 +20,7 @@ def _stock_ephios_test_env(settings, db):
     previous_lang_default = lang_field.default
     lang_field.default = "en"
 
+    cache.clear()
     preferences = global_preferences_registry.manager()
     previous_plugins = list(preferences["general__enabled_plugins"])
     if "ephios_forms" not in previous_plugins:
@@ -30,3 +32,4 @@ def _stock_ephios_test_env(settings, db):
     finally:
         lang_field.default = previous_lang_default
         preferences["general__enabled_plugins"] = previous_plugins
+        cache.clear()

@@ -1,35 +1,40 @@
-import os
 from datetime import date
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import Group
+from django.contrib.messages import get_messages
 from django.test import RequestFactory, TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import formats
 from django.utils.dateparse import parse_datetime
 from django.utils.timezone import localtime
+from dynamic_preferences.registries import global_preferences_registry
 from guardian.shortcuts import assign_perm
 
 from ephios.core.consequences import editable_consequences
 from ephios.core.models import Consequence, Notification, UserProfile, WorkingHours
+from ephios.core.views.settings import (
+    SETTINGS_MANAGEMENT_SECTION_KEY,
+    get_available_settings_sections,
+)
 
+from ephios_forms import formbricks
 from ephios_forms.builder import (
     record_of,
     relay_answer,
     stamp,
     summary_key,
 )
-from ephios_forms.formbricks import get_formbricks_setting
 from ephios_forms.pdf import ResponseExporter
 from ephios_forms.services import AnswerApprovalHandler
 from ephios_forms.signals import forms_navigation
 
 
-@override_settings(
-    SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=["testserver"], FORMBRICKS_WORKSPACE_ID="workspace"
-)
+@override_settings(SECURE_SSL_REDIRECT=False, ALLOWED_HOSTS=["testserver"])
 class AnswerAccessTests(TestCase):
     def setUp(self):
+        self.preferences = global_preferences_registry.manager()
+        self.preferences["forms__formbricks_workspace_id"] = "workspace"
         self.member = UserProfile.objects.create(email="member@example.test", display_name="Member")
         self.manager = UserProfile.objects.create(
             email="manager@example.test", display_name="Manager"
@@ -60,29 +65,106 @@ class AnswerAccessTests(TestCase):
         self.assertContains(response, 'sortablejs/Sortable.min.js')
         self.assertContains(response, 'forms_plugin/builder.js')
 
-    def test_formbricks_settings_fallback_to_environment_variables(self):
-        with patch.dict(os.environ, {"FORMBRICKS_API_KEY": "env-key"}, clear=False):
-            self.assertEqual(get_formbricks_setting("FORMBRICKS_API_KEY"), "env-key")
-            with override_settings(FORMBRICKS_API_KEY="settings-key"):
-                self.assertEqual(get_formbricks_setting("FORMBRICKS_API_KEY"), "settings-key")
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("FORMBRICKS_URL", None)
-            self.assertEqual(
-                get_formbricks_setting("FORMBRICKS_URL", "http://formbricks:3000"),
-                "http://formbricks:3000",
+    def test_formbricks_dynamic_preferences_defaults_and_client_calls(self):
+        self.assertEqual(self.preferences["forms__formbricks_url"], "http://formbricks:3000")
+        self.assertEqual(self.preferences["forms__formbricks_api_key"], "")
+        self.assertEqual(self.preferences["forms__formbricks_public_url"], "")
+
+        self.preferences["forms__formbricks_url"] = "https://forms.internal/"
+        self.preferences["forms__formbricks_api_key"] = "pref-key"
+        self.preferences["forms__formbricks_public_url"] = "https://forms.example.org"
+
+        with patch("ephios_forms.formbricks.requests.request") as request_mock:
+            formbricks.api("GET", "/api/v3/surveys")
+            request_mock.assert_called_once_with(
+                "GET",
+                "https://forms.internal/api/v3/surveys",
+                headers={"x-api-key": "pref-key"},
+                timeout=formbricks.TIMEOUT,
+            )
+
+        with patch("ephios_forms.formbricks.requests.request") as request_mock:
+            formbricks.client("POST", "/api/v1/client/workspace/storage", json={"ok": True})
+            request_mock.assert_called_once_with(
+                "POST",
+                "https://forms.internal/api/v1/client/workspace/storage",
+                headers={"Host": "forms.example.org"},
+                timeout=formbricks.TIMEOUT,
+                json={"ok": True},
             )
 
     def test_navigation_links_depend_on_api_key_and_permissions(self):
         request = RequestFactory().get("/")
         request.user = self.manager
-        with patch.dict(os.environ, {"FORMBRICKS_API_KEY": ""}, clear=False):
-            self.assertEqual(forms_navigation(None, request), [])
-        with patch.dict(os.environ, {"FORMBRICKS_API_KEY": "secret-key"}, clear=False):
-            manager_links = forms_navigation(None, request)
-            self.assertEqual(len(manager_links), 2)
-            request.user = self.member
-            member_links = forms_navigation(None, request)
-            self.assertEqual(len(member_links), 1)
+        self.preferences["forms__formbricks_api_key"] = ""
+        self.assertEqual(forms_navigation(None, request), [])
+        self.preferences["forms__formbricks_api_key"] = "secret-key"
+        manager_links = forms_navigation(None, request)
+        self.assertEqual(len(manager_links), 2)
+        request.user = self.member
+        member_links = forms_navigation(None, request)
+        self.assertEqual(len(member_links), 1)
+
+    def test_settings_sections_and_forms_settings_view(self):
+        settings_url = reverse("forms:settings")
+
+        request = RequestFactory().get(settings_url)
+        request.resolver_match = resolve(settings_url)
+        request.user = self.manager
+        sections = get_available_settings_sections(request)
+        self.assertNotIn(
+            settings_url,
+            [item["url"] for item in sections.get(SETTINGS_MANAGEMENT_SECTION_KEY, [])],
+        )
+
+        # Non-staff users cannot access the Forms settings view.
+        self.assertEqual(self.client.get(settings_url).status_code, 403)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(settings_url).status_code, 403)
+
+        staff = UserProfile.objects.create(
+            email="staff@example.test", display_name="Staff", is_staff=True
+        )
+        request.user = staff
+        staff_sections = get_available_settings_sections(request)
+        forms_entries = [
+            item
+            for item in staff_sections.get(SETTINGS_MANAGEMENT_SECTION_KEY, [])
+            if item["url"] == settings_url
+        ]
+        self.assertEqual(len(forms_entries), 1)
+        self.assertTrue(forms_entries[0]["active"])
+
+        self.client.force_login(staff)
+        page = self.client.get(settings_url)
+        self.assertEqual(page.status_code, 200)
+        for field in (
+            "forms__formbricks_url",
+            "forms__formbricks_api_key",
+            "forms__formbricks_workspace_id",
+            "forms__formbricks_public_url",
+        ):
+            self.assertContains(page, f'name="{field}"')
+
+        saved = self.client.post(
+            settings_url,
+            {
+                "forms__formbricks_url": "https://formbricks.internal:3000",
+                "forms__formbricks_api_key": "saved-api-key",
+                "forms__formbricks_workspace_id": "ws-42",
+                "forms__formbricks_public_url": "https://forms.example.test",
+            },
+        )
+        self.assertRedirects(saved, settings_url, fetch_redirect_response=False)
+        self.assertEqual(
+            [str(message) for message in get_messages(saved.wsgi_request)],
+            ["Settings saved successfully."],
+        )
+        manager = global_preferences_registry.manager()
+        self.assertEqual(manager["forms__formbricks_url"], "https://formbricks.internal:3000")
+        self.assertEqual(manager["forms__formbricks_api_key"], "saved-api-key")
+        self.assertEqual(manager["forms__formbricks_workspace_id"], "ws-42")
+        self.assertEqual(manager["forms__formbricks_public_url"], "https://forms.example.test")
 
     def test_members_get_a_closed_form_without_questions_and_never_the_answer_key(self):
         def survey(survey_id, status, workspace="workspace"):

@@ -1,20 +1,38 @@
 from django.contrib import messages
+from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from django.views.generic import TemplateView, View
+from django.views.generic import FormView, TemplateView, View
 from django.views.generic.base import TemplateResponseMixin
+from dynamic_preferences.forms import global_preference_form_builder
+from dynamic_preferences.registries import global_preferences_registry
 
 from ephios.core.models import Consequence
-from ephios.extra.mixins import CustomPermissionRequiredMixin
+from ephios.extra.mixins import CustomPermissionRequiredMixin, StaffRequiredMixin
 from ephios.modellogging.recorders import InstanceActionType
 
 from ephios_forms import formbricks, history
 from ephios_forms.builder import delete_answers, open_form, relay
 from ephios_forms.models import FormRecord
 from ephios_forms.services import AnswerApprovalHandler
+
+
+class FormsSettingsView(StaffRequiredMixin, SuccessMessageMixin, FormView):
+    template_name = "forms_plugin/settings.html"
+    success_message = _("Settings saved successfully.")
+
+    def get_form_class(self):
+        return global_preference_form_builder(section="forms")
+
+    def form_valid(self, form):
+        form.update_preferences()
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("forms:settings")
 
 
 class SurveyArchiveView(CustomPermissionRequiredMixin, TemplateView):
@@ -33,7 +51,7 @@ class SurveyArchiveView(CustomPermissionRequiredMixin, TemplateView):
         if not survey.ok:
             return relay(survey)
         survey = survey.json()["data"]
-        workspace_id = formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID")
+        workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
         if not workspace_id or survey["workspaceId"] != workspace_id:
             return HttpResponseForbidden()
         return self.render_to_response(self.get_context_data(title=survey["name"], **context))
@@ -65,7 +83,9 @@ class SurveyDeleteView(SurveyArchiveView):
             "GET",
             "/api/v3/responses",
             params={
-                "workspaceId": formbricks.get_formbricks_setting("FORMBRICKS_WORKSPACE_ID"),
+                "workspaceId": global_preferences_registry.manager()[
+                    "forms__formbricks_workspace_id"
+                ],
                 "surveyId": formbricks.checked(survey_id),
                 "filter[finished][eq]": "true",
                 "limit": 1,
