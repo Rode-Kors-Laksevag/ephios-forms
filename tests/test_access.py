@@ -13,6 +13,7 @@ from guardian.shortcuts import assign_perm
 
 from ephios.core.consequences import editable_consequences
 from ephios.core.models import Consequence, Notification, UserProfile, WorkingHours
+from ephios.core.signals import provide_dynamic_settings
 from ephios.core.views.settings import (
     SETTINGS_MANAGEMENT_SECTION_KEY,
     get_available_settings_sections,
@@ -66,7 +67,7 @@ class AnswerAccessTests(TestCase):
         self.assertContains(response, 'forms_plugin/builder.js')
 
     def test_formbricks_dynamic_preferences_defaults_and_client_calls(self):
-        self.assertEqual(self.preferences["forms__formbricks_url"], "http://formbricks:3000")
+        self.assertEqual(self.preferences["forms__formbricks_url"], "")
         self.assertEqual(self.preferences["forms__formbricks_api_key"], "")
         self.assertEqual(self.preferences["forms__formbricks_public_url"], "")
 
@@ -92,6 +93,40 @@ class AnswerAccessTests(TestCase):
                 timeout=formbricks.TIMEOUT,
                 json={"ok": True},
             )
+
+    def test_provide_dynamic_settings_overrides_formbricks_and_hides_duplicate_tab(self):
+        overrides = {
+            "FORMBRICKS_URL": "https://ext-forms.example.test/",
+            "FORMBRICKS_API_KEY": "ext-key",
+            "FORMBRICKS_WORKSPACE_ID": "ext-ws",
+            "FORMBRICKS_PUBLIC_URL": "https://public.example.test",
+            "EXTERNAL_SERVICES_MANAGES_FORMBRICKS": True,
+        }
+
+        def provider(sender, name, **kwargs):
+            return overrides.get(name)
+
+        provider.__module__ = "ephios_forms.signals"
+        provide_dynamic_settings.connect(provider, weak=False)
+        try:
+            self.assertEqual(formbricks.base_url(), "https://ext-forms.example.test")
+            self.assertEqual(formbricks.api_key(), "ext-key")
+            self.assertEqual(formbricks.workspace_id(), "ext-ws")
+            self.assertEqual(formbricks.public_url(), "https://public.example.test")
+
+            staff = UserProfile.objects.create(
+                email="extstaff@example.test", display_name="ExtStaff", is_staff=True
+            )
+            request = RequestFactory().get(reverse("core:settings_instance"))
+            request.resolver_match = resolve(reverse("core:settings_instance"))
+            request.user = staff
+            sections = get_available_settings_sections(request)
+            self.assertNotIn(
+                reverse("forms:settings"),
+                [item["url"] for item in sections.get(SETTINGS_MANAGEMENT_SECTION_KEY, [])],
+            )
+        finally:
+            provide_dynamic_settings.disconnect(provider)
 
     def test_navigation_links_depend_on_api_key_and_permissions(self):
         request = RequestFactory().get("/")

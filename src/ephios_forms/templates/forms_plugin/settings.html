@@ -4,7 +4,7 @@
 
 {% block settings_content %}
     <h3>{% translate "Forms" %}</h3>
-    <form method="post" class="mb-3">
+    <form method="post" class="mb-3" autocomplete="off">
         {% csrf_token %}
         {{ form|crispy }}
         <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>

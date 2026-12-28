@@ -8,7 +8,6 @@ from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView, TemplateView, View
 from django.views.generic.base import TemplateResponseMixin
 from dynamic_preferences.forms import global_preference_form_builder
-from dynamic_preferences.registries import global_preferences_registry
 
 from ephios.core.models import Consequence
 from ephios.extra.mixins import CustomPermissionRequiredMixin, StaffRequiredMixin
@@ -51,7 +50,7 @@ class SurveyArchiveView(CustomPermissionRequiredMixin, TemplateView):
         if not survey.ok:
             return relay(survey)
         survey = survey.json()["data"]
-        workspace_id = global_preferences_registry.manager()["forms__formbricks_workspace_id"]
+        workspace_id = formbricks.workspace_id()
         if not workspace_id or survey["workspaceId"] != workspace_id:
             return HttpResponseForbidden()
         return self.render_to_response(self.get_context_data(title=survey["name"], **context))
@@ -83,9 +82,7 @@ class SurveyDeleteView(SurveyArchiveView):
             "GET",
             "/api/v3/responses",
             params={
-                "workspaceId": global_preferences_registry.manager()[
-                    "forms__formbricks_workspace_id"
-                ],
+                "workspaceId": formbricks.workspace_id(),
                 "surveyId": formbricks.checked(survey_id),
                 "filter[finished][eq]": "true",
                 "limit": 1,

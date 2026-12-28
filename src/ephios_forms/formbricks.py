@@ -6,7 +6,43 @@ import requests
 from django.core.exceptions import PermissionDenied
 from dynamic_preferences.registries import global_preferences_registry
 
+from ephios.core.signals import provide_dynamic_settings
+
 TIMEOUT = 15
+
+
+def _dynamic_setting(name):
+    for __, result in provide_dynamic_settings.send(None, name=name):
+        if result is not None:
+            return result
+    return None
+
+
+def _setting(dynamic_name, pref_key):
+    value = _dynamic_setting(dynamic_name)
+    if value is not None:
+        return str(value).strip()
+    return (global_preferences_registry.manager().get(pref_key, no_cache=True) or "").strip()
+
+
+def base_url():
+    return _setting("FORMBRICKS_URL", "forms__formbricks_url").rstrip("/")
+
+
+def api_key():
+    return _setting("FORMBRICKS_API_KEY", "forms__formbricks_api_key")
+
+
+def workspace_id():
+    return _setting("FORMBRICKS_WORKSPACE_ID", "forms__formbricks_workspace_id")
+
+
+def public_url():
+    return _setting("FORMBRICKS_PUBLIC_URL", "forms__formbricks_public_url")
+
+
+def managed_externally():
+    return bool(_dynamic_setting("EXTERNAL_SERVICES_MANAGES_FORMBRICKS"))
 
 
 def checked(ident):
@@ -18,13 +54,10 @@ def checked(ident):
 
 def api(method, path, headers=None, **kwargs):
     """A Formbricks API call, with ephios' API key unless other headers are given; the response is returned as is."""
-    preferences = global_preferences_registry.manager()
-    base_url = preferences["forms__formbricks_url"].rstrip("/")
-    api_key = preferences["forms__formbricks_api_key"]
     return requests.request(
         method,
-        f"{base_url}{path}",
-        headers={"x-api-key": api_key} if headers is None else headers,
+        f"{base_url()}{path}",
+        headers={"x-api-key": api_key()} if headers is None else headers,
         timeout=TIMEOUT,
         **kwargs,
     )
@@ -33,5 +66,5 @@ def api(method, path, headers=None, **kwargs):
 def client(method, path, **kwargs):
     """A Formbricks client API call over the internal address; with a public address set, Formbricks
     answers these only under that host name."""
-    host = urlparse(global_preferences_registry.manager()["forms__formbricks_public_url"]).netloc
+    host = urlparse(public_url()).netloc
     return api(method, path, {"Host": host} if host else {}, **kwargs)

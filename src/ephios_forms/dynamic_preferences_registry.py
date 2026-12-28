@@ -10,9 +10,9 @@ forms_global_section = Section("forms", verbose_name=_("Forms"))
 class FormbricksUrlPreference(StringPreference):
     name = "formbricks_url"
     verbose_name = _("Formbricks URL")
-    help_text = _("Base URL for the internal Formbricks management and client API.")
+    help_text=_("Base URL for the Formbricks management and client API.")
     section = forms_global_section
-    default = "http://formbricks:3000"
+    default = ""
     required = False
 
 
